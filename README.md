@@ -3,7 +3,7 @@
 > 习近平新时代中国特色社会主义思想概论 —— 一个纯静态、零依赖、可离线使用的期末复习网站。
 > 界面与交互仿照 [felixovo06/algo-prune](https://felixovo06.github.io/algo-prune/) 的“先背 → 再刷 → 后验”节奏，把课程题库、课后题和大题整理成 7 个页面。
 
-在线版：`https://<你的用户名>.github.io/xisixiang-review/`（部署后替换）
+在线版：<https://yinggehai316.github.io/xisixiang-review/>
 
 ![首页](docs/shot-home.jpg)
 
