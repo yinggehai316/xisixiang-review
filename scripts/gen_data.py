@@ -45,7 +45,7 @@ for lec in content["lectures"]:
     qs.sort(key=lambda q: (TYPE_ORDER[q["t"]], q["idx"]))
     chunks = [qs[i:i + 30] for i in range(0, len(qs), 30)] or [[]]
     for ci, chunk in enumerate(chunks):
-        suffix = "" if len(chunks) == 1 else f" · 专项{['一', '二', '三', '四', '五', '六'][ci]}"
+        suffix = "" if len(chunks) == 1 else f" · 专项{['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][ci]}"
         sets.append(dict(
             id=f"l{lec['no']}" + ("" if ci == 0 else f"-{ci + 1}"),
             group="chapter", lec=lec["no"],
