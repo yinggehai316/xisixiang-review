@@ -5,9 +5,9 @@
     python scripts/gen_data.py
 
 规则：
-- 分章练习：每讲题目按「单选 → 多选 → 判断 → 填空」排序后每 30 题切一块；
-- 题型专项：每题型的题池按固定种子随机抽最多 40 / 48 / 40 / 40 题；
-- 综合卷：按 单选14 + 多选5 + 判断8 + 填空3 抽 3 套，限时 45 分钟；
+- 分章练习：每讲题目按「单选 → 多选 → 判断」排序后每 30 题切一块；
+- 题型专项：每题型的题池按固定种子随机抽最多 40 / 48 / 40 题；
+- 综合卷：按 单选14 + 多选5 + 判断8 共 27 题抽 3 套，限时 45 分钟；
 - 验收卷：45 题（单选 25×2 分 + 多选 10×3 分 + 判断 10×2 分 = 100 分），限时 90 分钟。
 """
 import json
@@ -36,7 +36,14 @@ def sample(lst, n, seed):
     return lst[:n]
 
 
-TYPE_ORDER = {"single": 0, "multi": 1, "judge": 2, "fill": 3}
+TYPE_ORDER = {"single": 0, "multi": 1, "judge": 2}
+CN_NUM = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+
+def cn_num(n):
+    if n <= 10:
+        return CN_NUM[n - 1]
+    return "十" + CN_NUM[n - 11]
+
 
 sets = []
 # 分章练习
@@ -45,7 +52,7 @@ for lec in content["lectures"]:
     qs.sort(key=lambda q: (TYPE_ORDER[q["t"]], q["idx"]))
     chunks = [qs[i:i + 30] for i in range(0, len(qs), 30)] or [[]]
     for ci, chunk in enumerate(chunks):
-        suffix = "" if len(chunks) == 1 else f" · 专项{['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][ci]}"
+        suffix = "" if len(chunks) == 1 else f" · 专项{cn_num(ci + 1)}"
         sets.append(dict(
             id=f"l{lec['no']}" + ("" if ci == 0 else f"-{ci + 1}"),
             group="chapter", lec=lec["no"],
@@ -56,7 +63,7 @@ for lec in content["lectures"]:
         ))
 
 # 题型专项
-for t, name, cap in [("single", "单选专项", 40), ("multi", "多选专项", 48), ("judge", "判断专项", 40), ("fill", "填空专项", 40)]:
+for t, name, cap in [("single", "单项选择专项", 40), ("multi", "多项选择专项", 48), ("judge", "判断专项", 40)]:
     qs = [q for q in bank if q["t"] == t]
     chosen = sample(qs, min(cap, len(qs)), 100 + len(qs))
     sets.append(dict(
@@ -66,7 +73,6 @@ for t, name, cap in [("single", "单选专项", 40), ("multi", "多选专项", 4
             "single": "四个选项，一个正确答案。基础分主要靠它。",
             "multi": "多选少选都不得分，宁缺毋滥。",
             "judge": "判断表述对错，注意偷换概念和绝对化表述。",
-            "fill": "看题回忆，点“显示答案”自评。",
         }[t],
         qids=[q["id"] for q in chosen],
     ))
@@ -78,12 +84,11 @@ for mi in range(3):
     picks += sample([q for q in bank if q["t"] == "single"], 14, seed + 1)
     picks += sample([q for q in bank if q["t"] == "multi"], 5, seed + 2)
     picks += sample([q for q in bank if q["t"] == "judge"], 8, seed + 3)
-    picks += sample([q for q in bank if q["t"] == "fill"], 3, seed + 4)
     picks.sort(key=lambda q: (TYPE_ORDER[q["t"]], q["idx"]))
     sets.append(dict(
         id=f"mix{mi + 1}", group="mix",
         title=f"综合卷{['一', '二', '三'][mi]}",
-        sub="30 题 · 单选14 · 多选5 · 判断8 · 填空3",
+        sub="27 题 · 单选14 · 多选5 · 判断8",
         desc="按期末卷面结构混合抽题，限时 45 分钟自测。",
         time=45,
         qids=[q["id"] for q in picks],

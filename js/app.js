@@ -11,8 +11,9 @@
   LECS.forEach(function (l) {
     l.items.forEach(function (it) { if (it.essay) { ESSAY_MNEM[it.essay] = it.mnem; } });
   });
-  var TYPE = { single: '单选', multi: '多选', judge: '判断', fill: '填空' };
-  var TYPE_CLS = { single: 't', multi: 'm', judge: 'j', fill: 'f' };
+  var TYPE = { single: '单选', multi: '多选', judge: '判断' };
+  var TYPE_CLS = { single: 't', multi: 'm', judge: 'j' };
+  var AUTO_NEXT_MS = 800; // 答对后自动跳到下一题的延时（毫秒）
 
   /* ---------------- 存储 ---------------- */
   var store = {
@@ -95,7 +96,6 @@
   }
   function answerText(q) {
     if (q.t === 'judge') return q.a === 'T' ? '正确（√）' : '错误（×）';
-    if (q.t === 'fill') return q.a;
     return q.a.split('').map(function (k) { var i = 'ABCDE'.indexOf(k); return k + '. ' + (q.o[i] || ''); }).join('　');
   }
   function optText(q, k) { var i = 'ABCDE'.indexOf(k); return q.o && q.o[i] != null ? q.o[i] : ''; }
@@ -112,7 +112,6 @@
         return '<button type="button" class="opt ' + cls + '" data-opt="' + k + '"' + (disabled ? ' disabled' : '') + '><span class="k">' + p[2] + '</span><span>' + p[1] + '</span></button>';
       }).join('') + '</div>';
     }
-    if (q.t === 'fill') return '';
     return '<div class="qopts">' + q.o.map(function (text, i) {
       var k = 'ABCDE'[i], cls = '';
       if (revealed) { if (q.a.indexOf(k) >= 0) cls = 'ok'; else if (selected.indexOf(k) >= 0) cls = 'bad'; else cls = 'dim'; }
@@ -122,7 +121,6 @@
   }
   /* 选项（只读回顾） */
   function reviewOptsHTML(q, ans) {
-    if (q.t === 'fill') return '';
     var sel = (ans && ans.sel) || [];
     return optionsHTML(q, sel, true, true).replace(/<button /g, '<div ').replace(/<\/button>/g, '</div>').replace(/ data-opt="[^"]*"/g, '').replace(/ disabled/g, '');
   }
@@ -134,7 +132,7 @@
       '<div class="qmeta"><span class="qtag ' + TYPE_CLS[q.t] + '">' + TYPE[q.t] + '</span><span class="qtag">' + lecLabel(q.l) + '</span>' + (label ? '<span class="qtag">' + esc(label) + '</span>' : '') + '</div>' +
       '<div class="rq">' + stemHTML(q) + '</div>' +
       reviewOptsHTML(q, ans) +
-      '<div class="ra"><span class="' + (ok ? 'yes' : 'no') + '">' + (ok ? '答对' : (sel.length || q.t === 'fill' ? '答错' : '未作答')) + '</span> · 正确答案：' + esc(answerText(q)) + (q.t !== 'fill' ? ' · 你的答案：' + esc(your) : '') + '</div>' +
+      '<div class="ra"><span class="' + (ok ? 'yes' : 'no') + '">' + (ok ? '答对' : (sel.length ? '答错' : '未作答')) + '</span> · 正确答案：' + esc(answerText(q)) + ' · 你的答案：' + esc(your) + '</div>' +
       '</div>';
   }
 
@@ -224,7 +222,7 @@
     var next = LECS.find(function (l) { var s = lecStat(l.no); return s.total && s.known < s.total; }) || LECS[0];
     var heat = LECS.map(function (l) {
       var qs = BANK.filter(function (q) { return q.l === l.no; });
-      var cnt = { single: 0, multi: 0, judge: 0, fill: 0 };
+      var cnt = { single: 0, multi: 0, judge: 0 };
       qs.forEach(function (q) { cnt[q.t]++; });
       var s = lecStat(l.no);
       var cell = function (n, max) {
@@ -233,7 +231,7 @@
         return '<span class="heat-cell" style="--v:' + v + '">' + n + '</span>';
       };
       return '<tr><td><a href="#/learn/l' + l.no + '"><b>' + pad2(l.no) + '</b> ' + esc(l.short) + '</a> ' + tagOf(l) + '</td>' +
-        '<td>' + cell(cnt.single, 34) + '</td><td>' + cell(cnt.multi, 14) + '</td><td>' + cell(cnt.judge, 44) + '</td><td>' + cell(cnt.fill, 22) + '</td>' +
+        '<td>' + cell(cnt.single, 88) + '</td><td>' + cell(cnt.multi, 36) + '</td><td>' + cell(cnt.judge, 68) + '</td>' +
         '<td class="mono"><b>' + qs.length + '</b></td><td class="mono">' + s.known + '</td></tr>';
     }).join('');
     var mix = SETS.filter(function (s) { return s.group === 'mix'; });
@@ -273,8 +271,8 @@
       '<div class="card-grid cols-2">' + EXAMS.map(examCard).join('') + '</div></section>' +
 
       '<section class="block"><div class="block-head"><h2>题量分布</h2><span class="soft small">颜色越深，这一列题越多</span></div>' +
-      '<div class="table-wrap"><table class="heat"><thead><tr><th>专题</th><th>单选</th><th>多选</th><th>判断</th><th>填空</th><th>合计</th><th>已会</th></tr></thead><tbody>' + heat + '</tbody></table></div>' +
-      '<p class="heat-note">题量来自三套课程题库合并去重后的统计，不代表押题；「已会」只统计你在本机答对的题。</p></section>';
+      '<div class="table-wrap"><table class="heat"><thead><tr><th>专题</th><th>单选</th><th>多选</th><th>判断</th><th>合计</th><th>已会</th></tr></thead><tbody>' + heat + '</tbody></table></div>' +
+      '<p class="heat-note">题量来自课程题库、公开网络题库与“思政园丁”公众号题库合并去重后的统计，不代表押题；「已会」只统计你在本机答对的题。</p></section>';
   }
 
   /* ---------------- 速记 ---------------- */
@@ -404,6 +402,18 @@
 
   /* ---------------- 抖题 ---------------- */
   var feed = { type: 'all', mode: 'all', pool: [], idx: 0, selected: [], answered: false, revealed: false, ok: null, correct: 0, count: 0 };
+  var feedNextTimer = null;
+  function cancelFeedNext() { if (feedNextTimer) { clearTimeout(feedNextTimer); feedNextTimer = null; } }
+  function scheduleFeedNext() {
+    cancelFeedNext();
+    if (!feed.answered || !feed.ok) return;
+    var idx = feed.idx;
+    feedNextTimer = setTimeout(function () {
+      feedNextTimer = null;
+      if (view.name !== 'feed' || feed.idx !== idx) return;
+      feedNext();
+    }, AUTO_NEXT_MS);
+  }
   function feedBuildPool() {
     var pool = BANK.filter(function (q) {
       if (feed.type !== 'all' && q.t !== feed.type) return false;
@@ -414,19 +424,20 @@
     return shuffle(pool);
   }
   function feedReset(rebuild) {
+    cancelFeedNext();
     if (rebuild !== false) feed.pool = feedBuildPool();
     feed.idx = 0; feed.selected = []; feed.answered = false; feed.revealed = false; feed.ok = null; feed.correct = 0; feed.count = 0;
   }
   function feedHTML() {
-    var types = [['all', '全部'], ['single', '单选'], ['multi', '多选'], ['judge', '判断'], ['fill', '填空']];
+    var types = [['all', '全部'], ['single', '单选'], ['multi', '多选'], ['judge', '判断']];
     var modes = [['all', '全部题'], ['new', '没做过'], ['wrong', '错题本']];
     return '<div class="page-head"><div class="crumb"><a href="#/">首页</a><span>/</span><span>抖题</span></div>' +
-      '<h1>抖题</h1><p class="sub">随机抽题，答完立刻看答案；不会的自动进错题本，会的自动移出。</p></div>' +
+      '<h1>抖题</h1><p class="sub">随机抽题，答完立刻看答案；答对自动进入下一题，答错自动进错题本，会了自动移出。</p></div>' +
       '<div class="feed-wrap"><div class="feed-top">' +
       '<div class="chips" id="feedTypes">' + types.map(function (t) { return '<button type="button" class="chip" data-act="feed-type" data-v="' + t[0] + '" aria-pressed="' + (feed.type === t[0] ? 'true' : 'false') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="chips" id="feedModes">' + modes.map(function (m) { return '<button type="button" class="chip" data-act="feed-mode" data-v="' + m[0] + '" aria-pressed="' + (feed.mode === m[0] ? 'true' : 'false') + '">' + m[1] + '</button>'; }).join('') + '</div>' +
       '</div><div id="feedBody"></div>' +
-      '<p class="feed-tip">键盘：1–4 或 A–D 选答案 · 回车下一题</p></div>';
+      '<p class="feed-tip">键盘：1–4 或 A–D 选答案 · 回车下一题 · 答对后自动跳下一题</p></div>';
   }
   function feedBodyHTML() {
     if (!feed.pool.length) {
@@ -439,19 +450,8 @@
     }
     var q = feed.pool[feed.idx];
     var html = '<div class="qcard" id="feedCard">' + qMeta(q) + '<div class="qstem">' + stemHTML(q) + '</div>' + optionsHTML(q, feed.selected, feed.revealed, feed.answered);
-    if (q.t === 'fill') {
-      if (!feed.revealed && !feed.answered) {
-        html += '<div class="fill-row"><button class="btn" data-act="reveal">显示答案</button><span class="soft small">先在心里或纸上默写，再对答案</span></div>';
-      } else {
-        html += '<div class="answerbox">参考答案：<b>' + esc(q.a) + '</b></div>';
-      }
-    }
     if (feed.answered) {
-      if (q.t === 'fill' && feed.ok == null) {
-        html += '<div class="qfb info"><span>对照一下，你答对了吗？</span><span class="ans"><button class="btn sm" data-act="self-ok">我答对了</button><button class="btn sm" data-act="self-bad">没答对</button></span></div>';
-      } else {
-        html += '<div class="qfb ' + (feed.ok ? 'ok' : 'bad') + '"><strong>' + (feed.ok ? '答对了' : '答错了') + '</strong><span>' + (feed.ok ? '保持这个手感。' : '已加入错题本，正确答案：' + esc(answerText(q))) + '</span><span class="ans"><button class="btn sm ' + (feed.ok ? 'pri' : '') + '" data-act="feed-next">下一题 →</button></span></div>';
-      }
+      html += '<div class="qfb ' + (feed.ok ? 'ok' : 'bad') + '"><strong>' + (feed.ok ? '答对了' : '答错了') + '</strong><span>' + (feed.ok ? '即将自动进入下一题…' : '已加入错题本，正确答案：' + esc(answerText(q))) + '</span><span class="ans"><button class="btn sm ' + (feed.ok ? 'pri' : '') + '" data-act="feed-next">下一题 →</button></span></div>';
     } else if (q.t === 'multi') {
       html += '<div class="qact"><span class="soft small">多选题：选全才得分（支持 4–5 个选项）</span><button class="btn pri" data-act="submit"' + (feed.selected.length ? '' : ' disabled') + '>提交答案</button></div>';
     }
@@ -476,23 +476,23 @@
       refreshFeedBody();
       return;
     }
-    if (q.t === 'fill') return;
     feed.selected = [k];
     feedRevealResult();
   }
-  function feedRevealResult(auto) {
+  function feedRevealResult() {
     var q = feedCurrent();
     if (!q || feed.answered) return;
     feed.answered = true; feed.revealed = true;
-    if (q.t === 'fill') { feed.ok = null; refreshFeedBody(); return; }
     var ok;
     if (q.t === 'multi') ok = feed.selected.slice().sort().join('') === q.a.split('').sort().join('');
     else ok = feed.selected[0] === q.a;
     feed.ok = ok; feed.count++; if (ok) feed.correct++;
     mark(q.id, ok);
     refreshFeedBody();
+    if (ok) scheduleFeedNext(); // 答对自动跳到下一题
   }
   function feedNext() {
+    cancelFeedNext();
     if (!feed.answered) return;
     feed.idx++; feed.selected = []; feed.answered = false; feed.revealed = false; feed.ok = null;
     refreshFeedBody();
@@ -502,7 +502,7 @@
     var q = feedCurrent();
     if (!q) return;
     if (e.key === 'Enter') {
-      if (feed.answered) { if (q.t === 'fill' && feed.ok == null) return; e.preventDefault(); feedNext(); }
+      if (feed.answered) { e.preventDefault(); feedNext(); }
       else if (q.t === 'multi' && feed.selected.length) { e.preventDefault(); feedRevealResult(); }
       return;
     }
@@ -513,14 +513,25 @@
       if (e.key === '2' || e.key === 'ArrowRight') { feedSelect('F'); e.preventDefault(); }
       return;
     }
-    if (q.t === 'fill') { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!feed.revealed) { feed.revealed = true; refreshFeedBody(); } } return; }
     var k = map[e.key];
     if (k && 'ABCDE'.indexOf(k) < q.o.length) { e.preventDefault(); feedSelect(k); }
   }
 
   /* ---------------- 套卷 / 验收：通用答题器 ---------------- */
-  var quiz = null, quizTimer = null;
+  var quiz = null, quizTimer = null, quizNextTimer = null;
 
+  function cancelQuizNext() { if (quizNextTimer) { clearTimeout(quizNextTimer); quizNextTimer = null; } }
+  function scheduleQuizNext() {
+    cancelQuizNext();
+    // 仅练习模式、答对、且不是最后一题时自动跳下一题；考试模式与答错都不跳
+    if (!quiz || quiz.mode !== 'practice' || quiz.finished || quiz.i >= quiz.qs.length - 1) return;
+    var qz = quiz, idx = quiz.i;
+    quizNextTimer = setTimeout(function () {
+      quizNextTimer = null;
+      if (quiz !== qz || quiz.finished || quiz.i !== idx || view.name !== 'quiz') return;
+      quizNext();
+    }, AUTO_NEXT_MS);
+  }
   function stopQuizTimer() { if (quizTimer) { clearInterval(quizTimer); quizTimer = null; } }
   function startQuizTimer() {
     stopQuizTimer();
@@ -552,7 +563,6 @@
   function ansOf(q) { return quiz.ans[q.id] || (quiz.ans[q.id] = { sel: [], ok: null, revealed: false }); }
   function quizEvaluate(q) {
     var a = ansOf(q);
-    if (q.t === 'fill') return a.ok;
     if (a.ok != null) return a.ok;
     var ok;
     if (q.t === 'multi') ok = a.sel.slice().sort().join('') === q.a.split('').sort().join('');
@@ -565,20 +575,26 @@
     if (!quiz || quiz.finished) return;
     var q = quiz.qs[quiz.i], a = ansOf(q);
     if (quiz.mode === 'practice' && a.ok != null) return;
-    if (quiz.mode === 'practice' && q.t === 'fill' && a.revealed && a.ok == null) return;
     if (q.t === 'multi') {
       var i = a.sel.indexOf(k);
       if (i >= 0) a.sel.splice(i, 1); else a.sel.push(k);
       a.sel.sort();
-    } else {
-      a.sel = [k];
-      if (quiz.mode === 'practice') { a.revealed = true; quizEvaluate(q); }
+      renderQuiz();
+      return;
+    }
+    a.sel = [k];
+    if (quiz.mode === 'practice') {
+      a.revealed = true;
+      var ok = quizEvaluate(q);
+      renderQuiz();
+      if (ok) scheduleQuizNext(); // 答对自动跳下一题
+      return;
     }
     renderQuiz();
   }
-  function quizNext() { if (!quiz || quiz.i >= quiz.qs.length - 1) return; quiz.i++; renderQuiz(); window.scrollTo({ top: 0, behavior: 'auto' }); }
-  function quizPrev() { if (!quiz || quiz.i <= 0) return; quiz.i--; renderQuiz(); window.scrollTo({ top: 0, behavior: 'auto' }); }
-  function quizGoto(i) { if (!quiz || i < 0 || i >= quiz.qs.length) return; quiz.i = i; renderQuiz(); window.scrollTo({ top: 0, behavior: 'auto' }); }
+  function quizNext() { cancelQuizNext(); if (!quiz || quiz.i >= quiz.qs.length - 1) return; quiz.i++; renderQuiz(); window.scrollTo({ top: 0, behavior: 'auto' }); }
+  function quizPrev() { cancelQuizNext(); if (!quiz || quiz.i <= 0) return; quiz.i--; renderQuiz(); window.scrollTo({ top: 0, behavior: 'auto' }); }
+  function quizGoto(i) { cancelQuizNext(); if (!quiz || i < 0 || i >= quiz.qs.length) return; quiz.i = i; renderQuiz(); window.scrollTo({ top: 0, behavior: 'auto' }); }
   function quizAnswerCount() {
     if (!quiz) return { answered: 0, right: 0, wrong: 0 };
     var a = 0, r = 0, w = 0;
@@ -587,13 +603,14 @@
   }
   function finishPractice() {
     if (!quiz || quiz.finished) return;
+    cancelQuizNext();
     var un = 0;
-    quiz.qs.forEach(function (q) { var a = quiz.ans[q.id]; if (!a || (q.t === 'fill' ? a.ok == null : !a.sel.length)) un++; });
+    quiz.qs.forEach(function (q) { var a = quiz.ans[q.id]; if (!a || !a.sel.length) un++; });
     if (un > 0 && !window.confirm('还有 ' + un + ' 题没作答，确定现在完成练习吗？')) return;
     var right = 0, ansd = 0, wrongIds = [];
     quiz.qs.forEach(function (q) {
       var a = quiz.ans[q.id];
-      var done = a && (q.t === 'fill' ? a.ok != null : a.sel.length > 0);
+      var done = a && a.sel.length > 0;
       if (!done) return;
       ansd++;
       if (a.ok) right++; else wrongIds.push(q.id);
@@ -607,6 +624,7 @@
   }
   function submitExam(auto) {
     if (!quiz || quiz.finished || quiz.mode !== 'exam') return;
+    cancelQuizNext();
     if (!auto) {
       var un = 0;
       quiz.qs.forEach(function (q) { var a = quiz.ans[q.id]; if (!a || !a.sel.length) un++; });
@@ -639,6 +657,7 @@
     if (!quiz || !quiz.result) return;
     var ids = quiz.result.wrongIds;
     if (!ids.length) return;
+    cancelQuizNext();
     quiz = { kind: 'set', mode: 'practice', id: 'redo', title: '错题重练', sub: '来自上一轮做错或未作答的题', qs: ids.map(function (id) { return QBY[id]; }), i: 0, ans: {}, finished: false, started: Date.now(), reviewOnlyWrong: true };
     renderQuiz(); window.scrollTo({ top: 0, behavior: 'auto' });
   }
@@ -675,7 +694,7 @@
     var q = quiz.qs[quiz.i];
     var a = quiz.ans[q.id] || { sel: [], ok: null, revealed: false };
     var isExam = quiz.mode === 'exam';
-    var practiceRevealed = !isExam && (a.ok != null || (q.t === 'fill' && a.revealed));
+    var practiceRevealed = !isExam && a.ok != null;
     var ac = quizAnswerCount();
     var nav = quiz.qs.map(function (qq, i) {
       var x = quiz.ans[qq.id];
@@ -683,28 +702,18 @@
       if (isExam) { if (x && x.sel.length) cls = 'done'; }
       else if (x && x.ok === true) cls = 'ok';
       else if (x && x.ok === false) cls = 'bad';
-      else if (x && x.revealed && qq.t === 'fill' && x.ok == null) cls = 'done';
       else if (x && x.sel.length) cls = 'done';
       if (i === quiz.i) cls += ' cur';
       return '<button type="button" class="' + cls + '" data-act="quiz-goto" data-i="' + i + '" aria-label="第' + (i + 1) + '题">' + (i + 1) + '</button>';
     }).join('');
     var card = '<div class="qcard">' + qMeta(q) + '<div class="qstem">' + stemHTML(q) + '</div>' +
-      optionsHTML(q, a.sel, practiceRevealed, !isExam && (a.ok != null || (q.t === 'fill' && a.revealed && a.ok != null)));
-    if (q.t === 'fill') {
-      if (isExam) { /* exams have no fill */ }
-      else if (!a.revealed) {
-        card += '<div class="fill-row"><button class="btn" data-act="reveal">显示答案</button><span class="soft small">先默写，再对答案，最后自评</span></div>';
-      } else {
-        card += '<div class="answerbox">参考答案：<b>' + esc(q.a) + '</b></div>';
-        if (a.ok == null) card += '<div class="qfb info"><span>对照参考答案，你写对了吗？</span><span class="ans"><button class="btn sm" data-act="self-ok">我答对了</button><button class="btn sm" data-act="self-bad">没答对</button></span></div>';
-        else card += '<div class="qfb ' + (a.ok ? 'ok' : 'bad') + '"><strong>' + (a.ok ? '已记为会了' : '已记为不会，并加入错题本') + '</strong></div>';
-      }
-    }
+      optionsHTML(q, a.sel, practiceRevealed, !isExam && a.ok != null);
     if (q.t === 'multi' && !isExam && a.ok == null) {
       card += '<div class="qact"><span class="soft small">多选题：选全才得分</span><button class="btn pri" data-act="submit"' + (a.sel.length ? '' : ' disabled') + '>提交答案</button></div>';
     }
     if (!isExam && a.ok != null) {
-      card += '<div class="qfb ' + (a.ok ? 'ok' : 'bad') + '"><strong>' + (a.ok ? '答对了' : '答错了') + '</strong><span>' + (a.ok ? '' : '正确答案：' + esc(answerText(q)) + '，已加入错题本。') + '</span></div>';
+      var willAuto = a.ok && quiz.i < quiz.qs.length - 1;
+      card += '<div class="qfb ' + (a.ok ? 'ok' : 'bad') + '"><strong>' + (a.ok ? '答对了' : '答错了') + '</strong><span>' + (a.ok ? (willAuto ? '即将自动进入下一题…' : '') : '正确答案：' + esc(answerText(q)) + '，已加入错题本。') + '</span></div>';
     }
     card += '</div>';
     var side = '<aside class="quiz-side"><div class="side-card nav-card"><h4>答题卡</h4><div class="qnav">' + nav + '</div>' +
@@ -792,6 +801,8 @@
     var r = parseHash(), seg = r.seg;
     // 离开页面时清理答题器
     stopQuizTimer();
+    cancelQuizNext();
+    cancelFeedNext();
     quiz = null;
     main.classList.remove('cram-mode');
     var html = '', navKey = '';
@@ -877,19 +888,12 @@
         if (view.name === 'feed') { feedRevealResult(); }
         else if (view.name === 'quiz' && quiz) {
           var sq = quiz.qs[quiz.i], sa = ansOf(sq);
-          if (sq.t === 'multi' && sa.ok == null && sa.sel.length) { sa.revealed = true; quizEvaluate(sq); renderQuiz(); }
-        }
-        break;
-      case 'reveal':
-        if (view.name === 'feed') { var rq = feedCurrent(); if (rq) { feed.answered = true; feed.revealed = true; feed.ok = null; refreshFeedBody(); } }
-        else if (view.name === 'quiz' && quiz) { var q = quiz.qs[quiz.i]; ansOf(q).revealed = true; renderQuiz(); }
-        break;
-      case 'self-ok': case 'self-bad':
-        var ok = act === 'self-ok';
-        if (view.name === 'feed') {
-          var fq = feedCurrent(); feed.answered = true; feed.ok = ok; feed.count++; if (ok) feed.correct++; mark(fq.id, ok); refreshFeedBody();
-        } else if (view.name === 'quiz' && quiz) {
-          var qq = quiz.qs[quiz.i]; var aa = ansOf(qq); aa.ok = ok; aa.revealed = true; mark(qq.id, ok); renderQuiz();
+          if (sq.t === 'multi' && sa.ok == null && sa.sel.length) {
+            sa.revealed = true;
+            var mok = quizEvaluate(sq);
+            renderQuiz();
+            if (mok) scheduleQuizNext(); // 多选答对也自动跳下一题
+          }
         }
         break;
       case 'feed-restart': feedReset(true); refreshFeedBody(); break;
